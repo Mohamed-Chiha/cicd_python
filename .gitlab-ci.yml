@@ -1,0 +1,37 @@
+stages:
+  - test
+  - build
+  - sonarqube
+  - deploy
+
+variables:
+  IMAGE_NAME: python-app
+  CONTAINER_NAME: python-app-dev
+
+run_tests:
+  stage: test
+  script:
+    - pip install -r requirements.txt
+    - pytest
+
+build_image:
+  stage: build
+  script:
+    - docker build --network=host -t $IMAGE_NAME:latest .
+
+sonarqube_check:
+  stage: sonarqube
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  script:
+    - sonar-scanner
+  allow_failure: true
+
+deploy_dev:
+  stage: deploy
+  script:
+    - docker stop $CONTAINER_NAME || true
+    - docker rm $CONTAINER_NAME || true
+    - docker run -d --network host --name $CONTAINER_NAME $IMAGE_NAME:latest
+  needs: ["run_tests", "build_image"]
